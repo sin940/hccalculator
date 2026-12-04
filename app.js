@@ -1762,7 +1762,9 @@ function openDirectoryModal() {
   const modal = document.getElementById('directory-modal');
   if (modal) {
     modal.classList.add('show');
-    renderDirectoryTable();
+    const searchInput = document.getElementById('directory-search');
+    renderDirectoryTable(searchInput ? searchInput.value : '');
+    setTimeout(() => searchInput?.focus(), 100);
   }
 }
 
@@ -1773,44 +1775,138 @@ function closeDirectoryModal() {
   }
 }
 
+function clearDirectorySearch() {
+  const searchInput = document.getElementById('directory-search');
+  if (searchInput) {
+    searchInput.value = '';
+    searchInput.focus();
+  }
+  renderDirectoryTable('');
+}
+
+function updateExternalSearchLinks(rawText) {
+  const q = (rawText || '').trim();
+  const targetQuery = q || '부산 병원';
+  const encoded = encodeURIComponent(targetQuery);
+
+  const labelEl = document.getElementById('ext-search-label');
+  const naverEl = document.getElementById('ext-naver-search');
+  const mapEl = document.getElementById('ext-naver-map');
+  const googleEl = document.getElementById('ext-google-search');
+
+  if (labelEl) {
+    labelEl.innerHTML = q
+      ? `🌐 <strong>"${q.replace(/</g, '&lt;')}"</strong> 검색엔진으로 찾기:`
+      : '🌐 외부 검색엔진 바로 찾기:';
+  }
+  if (naverEl) naverEl.href = `https://search.naver.com/search.naver?query=${encoded}`;
+  if (mapEl) mapEl.href = `https://map.naver.com/p/search/${encoded}`;
+  if (googleEl) googleEl.href = `https://www.google.com/search?q=${encoded}`;
+}
+
+function getDirectoryBadgeInfo(item) {
+  const sub = item.subCategory || item.category;
+  if (sub === 'org') return { cls: 'badge-org', label: '기관' };
+  if (sub === 'rehab') return { cls: 'badge-rehab', label: '재활' };
+  if (sub === 'nursing') return { cls: 'badge-nursing', label: '요양' };
+  return { cls: 'badge-hosp', label: '병원' };
+}
+
 function renderDirectoryTable(filterText = '') {
   const tbody = document.getElementById('directory-tbody');
   if (!tbody) return;
-  
+
+  updateExternalSearchLinks(filterText);
+
   tbody.innerHTML = '';
   const query = filterText.toLowerCase().trim();
-  
+  let matchCount = 0;
+
   CONTACT_DIRECTORY.forEach(item => {
+    const subCat = item.subCategory || item.category;
+
     // Filter by tab
-    if (activeDirectoryTab !== 'all' && item.category !== activeDirectoryTab) {
+    if (activeDirectoryTab !== 'all' && subCat !== activeDirectoryTab) {
       return;
     }
-    
-    // Filter by query
-    if (query && !item.name.toLowerCase().includes(query) && !item.tel.includes(query) && !item.fax.includes(query)) {
-      return;
+
+    const badgeInfo = getDirectoryBadgeInfo(item);
+    const regionText = item.region || '';
+
+    // Filter by query (name, region, badge label, tel, er, fax, search query)
+    if (query) {
+      const searchable = [
+        item.name,
+        regionText,
+        badgeInfo.label,
+        item.tel,
+        item.er,
+        item.fax,
+        item.query || ''
+      ].join(' ').toLowerCase();
+      if (!searchable.includes(query)) {
+        return;
+      }
     }
-    
+
+    matchCount++;
     const tr = document.createElement('tr');
-    
-    const catBadge = item.category === 'org' ? '<span class="directory-badge badge-org">기관</span>' : '<span class="directory-badge badge-hosp">병원</span>';
-    
-    const telLink = item.tel !== '-' ? `<a href="tel:${item.tel}" class="directory-table-tel">${item.tel}</a>` : '-';
-    const erLink = item.er !== '-' ? `<a href="tel:${item.er}" class="directory-table-er">🚨 ${item.er}</a>` : '-';
-    
+
+    const catBadge = `<span class="directory-badge ${badgeInfo.cls}">${badgeInfo.label}</span>`;
+    const regionBadge = regionText
+      ? `<span class="directory-region-tag">${regionText}</span>`
+      : '';
+
+    const telLink = item.tel && item.tel !== '-' ? `<a href="tel:${item.tel}" class="directory-table-tel">${item.tel}</a>` : '-';
+    const erLink = item.er && item.er !== '-' ? `<a href="tel:${item.er}" class="directory-table-er">🚨 ${item.er}</a>` : '-';
+
     const searchQuery = item.query || item.name;
-    const naverLink = `<a href="https://search.naver.com/search.naver?query=${encodeURIComponent(searchQuery)}" target="_blank" rel="noopener noreferrer" style="color: #03c75a; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px;"><span style="background: #03c75a; color: white; border-radius: 3px; padding: 1px 3px; font-size: 9px; font-weight: 800; font-family: sans-serif; line-height: 1;">N</span> 검색</a>`;
+    const encodedQ = encodeURIComponent(searchQuery);
+    const naverLink = `<a href="https://search.naver.com/search.naver?query=${encodedQ}" target="_blank" rel="noopener noreferrer" class="dir-link-btn dir-link-naver" title="네이버 검색"><span class="ext-icon-n">N</span> 검색</a>`;
+    const mapLink = `<a href="https://map.naver.com/p/search/${encodedQ}" target="_blank" rel="noopener noreferrer" class="dir-link-btn dir-link-map" title="네이버 지도/위치">지도</a>`;
 
     tr.innerHTML = `
       <td>${catBadge}</td>
-      <td style="font-weight: 600; color: var(--slate-900);">${item.name}</td>
+      <td>
+        <div style="font-weight: 700; color: var(--slate-900); line-height: 1.35;">${item.name}</div>
+        ${regionBadge}
+      </td>
       <td>${telLink}</td>
       <td>${erLink}</td>
-      <td style="font-family: var(--font-en); color: var(--slate-600);">${item.fax}</td>
-      <td style="text-align: center;">${naverLink}</td>
+      <td style="font-family: var(--font-en); color: var(--slate-600); font-weight: 500;">${item.fax || '-'}</td>
+      <td style="text-align: center;">
+        <div style="display: inline-flex; gap: 4px; align-items: center;">${naverLink}${mapLink}</div>
+      </td>
     `;
     tbody.appendChild(tr);
   });
+
+  const countBadge = document.getElementById('directory-count-badge');
+  if (countBadge) {
+    countBadge.textContent = `${matchCount}건`;
+  }
+
+  if (matchCount === 0) {
+    const safeQ = (filterText || '').trim();
+    const encodedQ = encodeURIComponent(safeQ || '부산 병원');
+    const emptyTr = document.createElement('tr');
+    emptyTr.innerHTML = `
+      <td colspan="6" style="text-align: center; padding: 28px 16px; color: var(--slate-500);">
+        <div style="font-size: 14px; font-weight: 700; color: var(--slate-700); margin-bottom: 6px;">
+          목록에 일치하는 기관·병원이 없습니다.
+        </div>
+        <div style="font-size: 12px; margin-bottom: 12px;">
+          아래 검색엔진 버튼을 클릭하시면 <strong>"${safeQ.replace(/</g, '&lt;')}"</strong>의 전화번호·팩스·위치를 바로 찾을 수 있습니다.
+        </div>
+        <div style="display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
+          <a href="https://search.naver.com/search.naver?query=${encodedQ}" target="_blank" rel="noopener noreferrer" class="ext-btn ext-naver"><span class="ext-icon-n">N</span> 네이버에서 검색</a>
+          <a href="https://map.naver.com/p/search/${encodedQ}" target="_blank" rel="noopener noreferrer" class="ext-btn ext-map">🗺️ 네이버 지도 찾기</a>
+          <a href="https://www.google.com/search?q=${encodedQ}" target="_blank" rel="noopener noreferrer" class="ext-btn ext-google"><span class="ext-icon-g">G</span> 구글 검색</a>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(emptyTr);
+  }
 }
 
 // Hook search input events
