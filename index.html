@@ -386,6 +386,24 @@
             </select>
           </div>
 
+          <div class="ceiling-sim-inputs">
+            <div class="form-group" style="margin-bottom: 0;">
+              <span class="label-meta">연간 예상 입원 기간 (환급 시뮬레이션)</span>
+              <select class="input-field" id="ceiling-months-select">
+                <option value="1">1개월 (현재 입원 기간 기준)</option>
+                <option value="2">2개월 (60일 누적 기준)</option>
+                <option value="3" selected>3개월 (90일 누적 기준 · 권장)</option>
+                <option value="4">4개월 (120일 누적 기준)</option>
+                <option value="5">5개월 (150일 누적 기준)</option>
+                <option value="6">6개월 (180일 집중재활 기준)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <span class="label-meta">올해 타병원 기납부 급여본인부담금 (선택)</span>
+              <input type="number" class="input-field" id="ceiling-prior-paid" value="0" min="0" step="100000" placeholder="예: 1000000">
+            </div>
+          </div>
+
           <div class="form-group" style="margin-top: 12px; margin-bottom: 12px;">
             <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--slate-700); cursor: pointer; background: var(--slate-100); padding: 10px 14px; border-radius: 8px;">
               <input type="checkbox" id="long-stay-checkbox" style="width: 16px; height: 16px; accent-color: var(--teal-600);">
@@ -406,32 +424,40 @@
         <!-- Receipt Document Card -->
         <div class="receipt">
           <div class="receipt-header">
-            <span class="receipt-header-title">예상 병원비 모의 명세서</span>
-            <span class="receipt-header-logo">NANUM & HAENGBOK</span>
+            <div style="display:flex; flex-direction:column; gap:2px;">
+              <span class="receipt-header-title" id="rec-i18n-title">예상 병원비 모의 명세서</span>
+              <span class="receipt-header-logo">NANUM & HAENGBOK</span>
+            </div>
+            <div class="receipt-lang-switcher" title="명세서 언어 전환 (출력/PDF 지원)">
+              <button type="button" class="lang-btn active" data-lang="ko" onclick="setReceiptLanguage('ko')">KR</button>
+              <button type="button" class="lang-btn" data-lang="en" onclick="setReceiptLanguage('en')">EN</button>
+              <button type="button" class="lang-btn" data-lang="ja" onclick="setReceiptLanguage('ja')">JP</button>
+              <button type="button" class="lang-btn" data-lang="zh" onclick="setReceiptLanguage('zh')">CN</button>
+            </div>
           </div>
           
           <div class="receipt-body">
             <!-- Patient Setup details Summary -->
-            <div class="receipt-sec-title">입원 기본 명세</div>
+            <div class="receipt-sec-title" id="rec-i18n-sec1">입원 기본 명세</div>
             <div class="receipt-row">
-              <span class="receipt-label">병동 및 병실</span>
+              <span class="receipt-label" id="rec-i18n-lbl-ward">병동 및 병실</span>
               <span class="receipt-val" id="rec-ward-room">5병동 8인실</span>
             </div>
             <div class="receipt-row">
-              <span class="receipt-label">환자 구분</span>
+              <span class="receipt-label" id="rec-i18n-lbl-ins">환자 구분</span>
               <span class="receipt-val" id="rec-insurance">일반병 (20%)</span>
             </div>
             <div class="receipt-row">
-              <span class="receipt-label">계산 입원일수</span>
+              <span class="receipt-label" id="rec-i18n-lbl-days">계산 입원일수</span>
               <span class="receipt-val" id="rec-days">30일</span>
             </div>
 
             <!-- Financial Calculations -->
             <div class="receipt-divider"></div>
-            <div class="receipt-sec-title">항목별 상세 총액 (실제 EMR 전산 기준)</div>
+            <div class="receipt-sec-title" id="rec-i18n-sec2">항목별 상세 총액 (실제 EMR 전산 기준)</div>
             
             <div class="receipt-row">
-              <span class="receipt-label">1. 진찰료 총액</span>
+              <span class="receipt-label" id="rec-i18n-item1">1. 진찰료 총액</span>
               <span class="receipt-val" id="rec-consult-total">293,110원</span>
             </div>
             <div class="receipt-row">
@@ -439,42 +465,42 @@
               <span class="receipt-val" id="rec-base-room-total">0원</span>
             </div>
             <div class="receipt-row" id="rec-surcharge-row">
-              <span class="receipt-label">↳ 상급병실료 / 차액</span>
+              <span class="receipt-label" id="rec-i18n-surcharge">↳ 상급병실료 / 차액</span>
               <span class="receipt-val val-accent" id="rec-surcharge-total">0원</span>
             </div>
             <div class="receipt-row">
-              <span class="receipt-label">3. 식사료 총액 (건보 50% 지원)</span>
+              <span class="receipt-label" id="rec-i18n-item3">3. 식사료 총액 (건보 50% 지원)</span>
               <span class="receipt-val" id="rec-meals-total">0원</span>
             </div>
             <div class="receipt-row">
-              <span class="receipt-label">4. 투약료 (행위 + 약제/재료)</span>
+              <span class="receipt-label" id="rec-i18n-item4">4. 투약료 (행위 + 약제/재료)</span>
               <span class="receipt-val" id="rec-med-total">0원</span>
             </div>
             <div class="receipt-row">
-              <span class="receipt-label">5. 처치 및 수술료</span>
+              <span class="receipt-label" id="rec-i18n-item5">5. 처치 및 수술료</span>
               <span class="receipt-val" id="rec-proc-total">0원</span>
             </div>
             <div class="receipt-row">
-              <span class="receipt-label">6. 검사 및 영상진단료</span>
+              <span class="receipt-label" id="rec-i18n-item6">6. 검사 및 영상진단료</span>
               <span class="receipt-val" id="rec-exam-total">0원</span>
             </div>
             <div class="receipt-row">
-              <span class="receipt-label">7. 전문 재활치료료 (회복기 II/III)</span>
+              <span class="receipt-label" id="rec-i18n-item7">7. 전문 재활치료료 (회복기 II/III)</span>
               <span class="receipt-val" id="rec-rehab-total">0원</span>
             </div>
             <div class="receipt-row" id="rec-robot-row">
-              <span class="receipt-label">8. 선별급여 (로봇 보행치료)</span>
+              <span class="receipt-label" id="rec-i18n-item8">8. 선별급여 (로봇 보행치료)</span>
               <span class="receipt-val" id="rec-robot-total">0원</span>
             </div>
             <div class="receipt-row" id="rec-nonbenefit-row">
-              <span class="receipt-label">9. 치료재료대 및 비급여</span>
+              <span class="receipt-label" id="rec-i18n-item9">9. 치료재료대 및 비급여</span>
               <span class="receipt-val" id="rec-nonbenefit-total">0원</span>
             </div>
 
             <!-- EMR Table Drawer Toggle Button -->
             <div style="margin-top: 12px; margin-bottom: 12px;">
               <button type="button" class="btn-emr-table-toggle" onclick="toggleEmrTable()">
-                <span>📋 EMR 전산 세부표 (공단부담/본인부담)</span>
+                <span id="rec-i18n-emr-btn">📋 EMR 전산 세부표 (공단부담/본인부담)</span>
                 <span id="emr-toggle-arrow">▼</span>
               </button>
               <div id="emr-table-drawer" class="emr-table-drawer">
@@ -495,21 +521,21 @@
             </div>
 
             <div class="receipt-divider"></div>
-            <div class="receipt-sec-title">급여 / 비급여 구분 본인부담금</div>
+            <div class="receipt-sec-title" id="rec-i18n-sec3">급여 / 비급여 구분 본인부담금</div>
 
             <div class="receipt-row">
-              <span class="receipt-label">급여 항목 본인부담금 합계</span>
+              <span class="receipt-label" id="rec-i18n-copay-b">급여 항목 본인부담금 합계</span>
               <span class="receipt-val" id="rec-copay-benefit">0원</span>
             </div>
             <div class="receipt-row">
-              <span class="receipt-label">비급여 및 상급병실 차액 합계</span>
+              <span class="receipt-label" id="rec-i18n-copay-nb">비급여 및 상급병실 차액 합계</span>
               <span class="receipt-val" id="rec-copay-non-benefit">0원</span>
             </div>
 
             <!-- Final Grand Total Box -->
             <div class="receipt-total-box">
               <div class="receipt-grand-row">
-                <div class="receipt-grand-label">환자 예상 본인부담금</div>
+                <div class="receipt-grand-label" id="rec-i18n-grand-lbl">환자 예상 본인부담금</div>
                 <div class="receipt-grand-val" id="rec-grand-total">0원</div>
               </div>
               <div id="receipt-footnote" style="font-size:10px; color:var(--slate-600); margin-top:8px; text-align:right; font-weight: 500;">
@@ -521,10 +547,10 @@
             <div style="margin-top:20px; display: flex; flex-direction: column; gap: 8px;">
               <button class="btn-action-primary" onclick="window.print()">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-                명세서 출력 및 PDF 저장
+                <span id="rec-i18n-print-btn">명세서 출력 및 PDF 저장</span>
               </button>
               <button class="btn-action-secondary" onclick="alert('병원 원무팀(대표번호: 051-744-0123)으로 전화 상담이 가능합니다.')" style="margin-top:0;">
-                📞 6층 원무팀 즉시 상담 문의
+                <span id="rec-i18n-call-btn">📞 6층 원무팀 즉시 상담 문의</span>
               </button>
             </div>
 
@@ -538,25 +564,43 @@
             <!-- Dynamically populated room options -->
           </div>
 
-          <!-- Ward Nursing Care vs General Ward In-Depth Comparison -->
+          <!-- Ward Nursing Care vs General Ward In-Depth Comparison (Dynamic Caregiver Simulator) -->
           <div class="ward-compare-analysis-card">
             <div class="ward-compare-header">
               <div class="ward-compare-title">
-                ⚖️ 간호간병통합(5·8병동) vs 일반병동(6·7병동) 한 달 실부담금 비교 분석
+                ⚖️ 간호간병통합(5·8병동) vs 일반병동(6·7병동) 실제 간병비 포함 비교
               </div>
-              <div class="ward-compare-badge">원무과 필수 안내 정보</div>
+              <div class="ward-compare-badge" id="cmp-days-badge">30일 기준</div>
             </div>
+
+            <!-- Interactive Caregiver Cost Control -->
+            <div class="caregiver-ctrl-bar">
+              <div class="caregiver-ctrl-left">
+                <span style="font-size: 12px; font-weight: 700; color: var(--slate-700);">🧑‍⚕️ 일반병동 사설 간병비 (1일):</span>
+                <div class="caregiver-presets">
+                  <button type="button" class="cg-preset-btn" data-cg="120000" onclick="setCaregiverDaily(120000)">12만</button>
+                  <button type="button" class="cg-preset-btn" data-cg="130000" onclick="setCaregiverDaily(130000)">13만</button>
+                  <button type="button" class="cg-preset-btn active" data-cg="140000" onclick="setCaregiverDaily(140000)">14만</button>
+                  <button type="button" class="cg-preset-btn" data-cg="150000" onclick="setCaregiverDaily(150000)">15만</button>
+                  <button type="button" class="cg-preset-btn" data-cg="45000" onclick="setCaregiverDaily(45000)">공동(4.5만)</button>
+                </div>
+              </div>
+              <div class="caregiver-ctrl-right">
+                <input type="number" id="caregiver-daily-input" class="input-field" value="140000" min="0" step="5000" style="width: 115px; padding: 5px 8px; font-size: 12px; font-weight: 700; text-align: right;">
+                <span style="font-size: 11.5px; color: var(--slate-600); font-weight: 600;">원/일</span>
+              </div>
+            </div>
+
             <div class="ward-compare-grid">
               <div class="ward-compare-col general">
                 <div class="w-col-title">6·7병동 (일반병동 4인실)</div>
-                <div class="w-col-price" id="cmp-gen-price">병원비: 약 258만 ~ 260만원</div>
-                <div class="w-col-breakdown">
-                  • 30일 입원료 본인부담: <strong>약 70.1만원</strong><br>
-                  • 간병인 비용: <strong>환자 전액 자비 부담</strong><br>
-                  • 개인간병(1:1) 이용 시: 월 <strong>350만 ~ 450만원</strong> 추가<br>
-                  • 공동간병(1:4) 이용 시: 월 <strong>120만 ~ 150만원</strong> 추가
+                <div class="w-col-price" id="cmp-gen-price">병원비: 약 258만원</div>
+                <div class="w-col-breakdown" id="cmp-gen-breakdown">
+                  • 병원비 본인부담: <strong>약 258만원</strong><br>
+                  • 사설 간병비 (<span id="cmp-cg-days">30</span>일): <strong style="color:#e11d48;" id="cmp-cg-total">4,200,000원</strong><br>
+                  • 보호자 상주 또는 간병인 개별 고용 필수
                 </div>
-                <div class="w-col-total">보호자 실질 총 부담: <br><strong style="color:#e11d48;">월 약 610만 ~ 710만원</strong></div>
+                <div class="w-col-total">실질 총 부담액 (병원비+간병비): <br><strong style="color:#e11d48; font-size: 16px;" id="cmp-gen-real-total">약 6,780,000원</strong></div>
               </div>
 
               <div class="ward-compare-vs">VS</div>
@@ -564,18 +608,18 @@
               <div class="ward-compare-col integrated highlight">
                 <div class="w-col-badge">💡 추천 (간병비 0원)</div>
                 <div class="w-col-title">5·8병동 (간호간병통합 8·4인실)</div>
-                <div class="w-col-price" id="cmp-integ-price">병원비: 약 300만 ~ 315만원</div>
-                <div class="w-col-breakdown">
-                  • 30일 입원료 본인부담: <strong>약 109만 ~ 128만원</strong><br>
-                  • 일반병동 대비 입원료: <strong>약 39만 ~ 57만원 차이</strong><br>
-                  • 전문 간호인력 24시간 간호: <strong>간병비 0원 (건보 지원)</strong><br>
-                  • 간병인 스트레스 / 간병비 사기 위험 완전 해결
+                <div class="w-col-price" id="cmp-integ-price">병원비: 약 300만 ~ 310만원</div>
+                <div class="w-col-breakdown" id="cmp-integ-breakdown">
+                  • 병원비 본인부담: <strong id="cmp-integ-hosp">약 300만 ~ 310만원</strong><br>
+                  • 사설 간병비: <strong style="color:#059669;">0원 (건강보험 적용)</strong><br>
+                  • 간호사·간호조무사 24시간 전문 간호 제공
                 </div>
-                <div class="w-col-total text-emerald">보호자 실질 총 부담: <br><strong>월 약 300만 ~ 315만원 (월 300만원 이상 대폭 절감!)</strong></div>
+                <div class="w-col-total text-emerald">실질 총 부담액 (간병비 포함): <br><strong style="font-size: 16px;" id="cmp-integ-real-total">약 3,000,000원</strong></div>
               </div>
             </div>
-            <div class="ward-compare-footer">
-              ※ 일반병동 대비 한 달 병원비(입원료)가 <strong>약 40~50만원 정도 차이</strong>가 나지만, 간호간병통합병동은 월 300~450만원에 달하는 사설 간병비 부담이 완전히 0원이 되므로 환자 가족의 실질 경제적 부담은 훨씬 더 가벼워집니다.
+
+            <div class="cmp-savings-banner" id="cmp-savings-banner">
+              💰 간호간병통합병동 이용 시 사설 간병비 포함 실질 부담액이 <strong>약 3,680,000원 절감</strong>됩니다!
             </div>
           </div>
 
@@ -642,10 +686,10 @@
     <!-- Simulation Hero Header -->
     <div class="hero">
       <div class="hero-badge">
-        <span style="color:#10b981">●</span> 병실별 수가적용 정리표 엑셀 실데이터 연동 (54개 전 병실)
+        <span style="color:#10b981">●</span> EMR 병동·병실 마스터 실데이터 연동 (54개 가용 병실 · 총 허가병상 226병상)
       </div>
       <h1>병실별 <span>예상금액 시뮬레이터</span></h1>
-      <p>54개 전 병실의 입실/공실 상태를 설정하여 병동별 총진료비(총매출)와 환자 예상부담금을 실시간으로 집계하고 시뮬레이션합니다.</p>
+      <p>EMR 실제 병실 배정(5병동 54석 · 6병동 34석 · 7병동 63석 · 8병동 75석 = 총 226병상) 및 1인실·특실(715 VIP) 수가를 반영하여 실시간 매출과 환자부담금을 시뮬레이션합니다.</p>
       
       <!-- Top KPI Summary Cards -->
       <div class="hero-stats" style="max-width: 1040px; grid-template-columns: repeat(4, 1fr);">
@@ -656,7 +700,7 @@
         <div class="hero-stat-divider"></div>
         <div class="hero-stat">
           <span class="hero-stat-num" id="sim-kpi-rate" style="color:#34d399;">100%</span>
-          <div class="hero-stat-label">베드 가동률 (<span id="sim-kpi-beds-text" style="color:#34d399; font-weight:700;">227 / 227석</span>)</div>
+          <div class="hero-stat-label">베드 가동률 (<span id="sim-kpi-beds-text" style="color:#34d399; font-weight:700;">226 / 226석</span>)</div>
         </div>
         <div class="hero-stat-divider"></div>
         <div class="hero-stat">
@@ -698,13 +742,35 @@
           <button type="button" class="btn-batch btn-batch-empty" onclick="batchSetOccupancy('all', false)">
             ✕ 전체 공실 처리
           </button>
+          <button type="button" class="btn-batch btn-csv-export" onclick="exportSimulationCSV()" title="현재 54개 병실 시뮬레이션 결과를 엑셀(CSV)로 다운로드">
+            📥 엑셀(CSV) 다운로드
+          </button>
+        </div>
+      </div>
+
+      <!-- Section: KPI 시나리오 저장 및 비교 (최대 3개 슬롯) -->
+      <div class="sim-scenario-card">
+        <div class="sim-scenario-header">
+          <div>
+            <span style="font-size: 14px; font-weight: 800; color: var(--slate-800);">💾 목표 가동률(KPI) 시나리오 저장 및 비교</span>
+            <span style="font-size: 11.5px; color: var(--slate-500); margin-left: 8px;">현재 입실 상태를 최대 3개까지 저장하여 매출·가동률을 비교할 수 있습니다.</span>
+          </div>
+          <button type="button" class="btn-scenario-toggle" onclick="toggleScenarioCompareTable()" id="btn-scenario-compare-toggle">
+            📊 시나리오 비교표 열기 ▼
+          </button>
+        </div>
+        <div class="sim-scenario-slots" id="sim-scenario-slots">
+          <!-- Populated dynamically via JS -->
+        </div>
+        <div id="sim-scenario-compare-wrap" class="sim-scenario-compare-wrap" style="display: none;">
+          <!-- Dynamic comparison table -->
         </div>
       </div>
 
       <!-- Section: 인실(유형)별 입실 / 공석 일괄 시뮬레이터 -->
       <div style="margin-top: 24px;">
         <h3 style="font-size:16px; font-weight:700; color:var(--slate-800); margin-bottom:6px; display:flex; align-items:center; gap:8px;">
-          <span>🏷️ 인실(유형)별 입실 / 공석 일괄 설정 (2인실 · 3인실 · 4인실 · 7인실 · 8인실)</span>
+          <span>🏷️ 인실(유형)별 입실 / 공석 일괄 설정 (1인실 · 특실(VIP) · 3~8인실)</span>
         </h3>
         <p style="font-size:12px; color:var(--slate-500); margin-bottom:12px;">
           각 병실 유형별로 입실할 호실 수와 공석 호실 수를 직접 조절하여 실시간 입실 현황 및 예상금액을 즉시 시뮬레이션할 수 있습니다.

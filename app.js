@@ -382,12 +382,36 @@ function getEffectiveBasicCareDaily(ward, roomKey) {
 }
 
 // View 2 (병실별 시뮬레이터) 실시간 연동 30일 비용 조회
-function getEffectiveSimulationRoomFees(ward, roomType, baseRoomKey) {
+function getEffectiveSimulationRoomFees(ward, roomType, baseRoomKey, roomNo = '') {
   let settingRoomKey = baseRoomKey;
   if (ward === '5병동') {
     settingRoomKey = (roomType.includes('8') || roomType.includes('7')) ? '8인실' : '4인실';
-  } else if (roomType.includes('3인실') && baseRoomKey === '4인실') {
-    settingRoomKey = (ward === '6병동') ? '3인실' : '3인실 [4인실 수가]';
+  } else if (ward === '6병동') {
+    if (roomType.includes('3인실')) {
+      settingRoomKey = (baseRoomKey === '4인실' || String(roomNo) === '609')
+        ? '3인실 (609호) [4인실 수가]'
+        : '3인실 (606호)';
+    } else {
+      settingRoomKey = '4인실';
+    }
+  } else if (ward === '7병동') {
+    if (roomType === '1인실 VIP' || String(roomNo) === '715') {
+      settingRoomKey = '1인실 (715호 VIP)';
+    } else if (roomType === '1인실' || String(roomNo) === '706') {
+      settingRoomKey = '1인실 (706호)';
+    } else if (roomType.includes('3인실')) {
+      settingRoomKey = (baseRoomKey === '4인실' || String(roomNo) === '709')
+        ? '3인실 (709호) [4인실 수가]'
+        : '3인실 (717호, 718호)';
+    } else {
+      settingRoomKey = '4인실';
+    }
+  } else if (ward === '8병동') {
+    if (roomType.includes('3인실')) {
+      settingRoomKey = (baseRoomKey === '4인실') ? '3인실 [4인실 수가]' : '3인실';
+    } else {
+      settingRoomKey = '4인실';
+    }
   }
   
   const roomFees = getEffectiveRoomFees(ward, settingRoomKey);
@@ -922,6 +946,28 @@ function setupEventListeners() {
       calculateAll();
     });
   }
+
+  const ceilingMonthsSelect = document.getElementById('ceiling-months-select');
+  if (ceilingMonthsSelect) {
+    ceilingMonthsSelect.addEventListener('change', () => calculateAll());
+  }
+
+  const ceilingPriorInput = document.getElementById('ceiling-prior-paid');
+  if (ceilingPriorInput) {
+    ceilingPriorInput.addEventListener('input', () => calculateAll());
+  }
+
+  const caregiverDailyInput = document.getElementById('caregiver-daily-input');
+  if (caregiverDailyInput) {
+    caregiverDailyInput.addEventListener('input', (e) => {
+      const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+      caregiverDailyRate = val;
+      document.querySelectorAll('.cg-preset-btn').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.getAttribute('data-cg'), 10) === val);
+      });
+      calculateAll();
+    });
+  }
 }
 
 function updateDaysPresetButtons() {
@@ -1228,22 +1274,81 @@ function renderEmrTable(items) {
   emrTableTbody.innerHTML = html;
 }
 
-// 간호간병통합 vs 일반병동 한 달 실부담금 비교 카드 갱신
+// [2번] 간호간병통합 vs 일반병동 실제 간병비 포함 비교 시뮬레이터
+let caregiverDailyRate = 140000;
+
+function setCaregiverDaily(rate) {
+  caregiverDailyRate = rate;
+  const input = document.getElementById('caregiver-daily-input');
+  if (input) input.value = rate;
+  document.querySelectorAll('.cg-preset-btn').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.getAttribute('data-cg'), 10) === rate);
+  });
+  calculateAll();
+}
+
 function updateWardComparePrices(insObj, generalCopayRate) {
   if (!cmpGenPrice || !cmpIntegPrice) return;
-  
+  const daysBadge = document.getElementById('cmp-days-badge');
+  const cgDaysEl = document.getElementById('cmp-cg-days');
+  const cgTotalEl = document.getElementById('cmp-cg-total');
+  const genRealEl = document.getElementById('cmp-gen-real-total');
+  const integHospEl = document.getElementById('cmp-integ-hosp');
+  const integRealEl = document.getElementById('cmp-integ-real-total');
+  const genBreakdownEl = document.getElementById('cmp-gen-breakdown');
+  const savingsBanner = document.getElementById('cmp-savings-banner');
+
+  const d = selectedDays || 30;
+  if (daysBadge) daysBadge.textContent = `${d}일 기준`;
+
   if (insObj.type === 'special_billing') {
     cmpGenPrice.textContent = '병원비: 별도 산정';
     cmpIntegPrice.textContent = '병원비: 별도 산정';
+    if (genRealEl) genRealEl.textContent = '별도 산정';
+    if (integRealEl) integRealEl.textContent = '별도 산정';
+    if (savingsBanner) savingsBanner.innerHTML = 'ℹ️ 산재/특수청구 대상은 공단 기준 별도 산정됩니다.';
     return;
   }
-  
-  const genTotal = calcCustomRoomTotal('6병동', '4인실', 30, insObj, generalCopayRate);
-  const integ5Total = calcCustomRoomTotal('5병동', '8인실', 30, insObj, generalCopayRate);
-  const integ8Total = calcCustomRoomTotal('8병동', '4인실', 30, insObj, generalCopayRate);
-  
+
+  const genTotal = calcCustomRoomTotal('6병동', '4인실', d, insObj, generalCopayRate);
+  const integ5Total = calcCustomRoomTotal('5병동', '8인실', d, insObj, generalCopayRate);
+  const integ8Total = calcCustomRoomTotal('8병동', '4인실', d, insObj, generalCopayRate);
+
+  const cgTotal = caregiverDailyRate * d;
+  const genRealTotal = genTotal + cgTotal;
+
   cmpGenPrice.textContent = `병원비: 약 ${fmt(genTotal)}`;
   cmpIntegPrice.textContent = `병원비: 약 ${fmt(integ5Total)} ~ ${fmt(integ8Total)}`;
+
+  if (genBreakdownEl) {
+    genBreakdownEl.innerHTML = `
+      • 병원비 본인부담 (${d}일): <strong>${fmt(genTotal)}</strong><br>
+      • 사설 간병비 (${d}일 × ${fmt(caregiverDailyRate)}): <strong style="color:#e11d48;">${fmt(cgTotal)}</strong><br>
+      • 보호자 상주 또는 간병인 개별 고용 필수
+    `;
+  }
+  if (cgDaysEl) cgDaysEl.textContent = d;
+  if (cgTotalEl) cgTotalEl.textContent = fmt(cgTotal);
+  if (genRealEl) genRealEl.textContent = `약 ${fmt(genRealTotal)}`;
+  if (integHospEl) integHospEl.textContent = `약 ${fmt(integ5Total)} ~ ${fmt(integ8Total)}`;
+  if (integRealEl) integRealEl.textContent = `약 ${fmt(integ5Total)} ~ ${fmt(integ8Total)}`;
+
+  if (savingsBanner) {
+    const saveMin = genRealTotal - integ8Total;
+    const saveMax = genRealTotal - integ5Total;
+    if (saveMin > 0) {
+      savingsBanner.style.background = 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)';
+      savingsBanner.style.borderColor = '#6ee7b7';
+      savingsBanner.style.color = '#065f46';
+      savingsBanner.innerHTML = `💰 간호간병통합병동(5·8병동) 이용 시 ${d}일 기준 실질 부담액이 <strong>약 ${fmt(saveMin)} ~ ${fmt(saveMax)} 절감</strong>됩니다!`;
+    } else {
+      const diff = Math.abs(saveMax);
+      savingsBanner.style.background = '#eff6ff';
+      savingsBanner.style.borderColor = '#bfdbfe';
+      savingsBanner.style.color = '#1e40af';
+      savingsBanner.innerHTML = `ℹ️ 현재 설정된 간병비(${fmt(caregiverDailyRate)}/일) 기준 일반병동이 약 ${fmt(diff)} 저렴하나, 24시간 전문 간호·간병 편의를 고려해 선택하세요.`;
+    }
+  }
 }
 
 // Calculation Engine
@@ -1512,47 +1617,75 @@ function calculateAll() {
   // 14. Update Ward Compare Analysis Card
   updateWardComparePrices(insObj, generalCopayRate);
 
-  // 15. Copay Ceiling Simulator
+  // 15. [4번] Annual Ceiling simulation (2026 NHI Policy + Multi-month projection)
   let ceilingTextHtml = '';
   if (insObj.type === 'nhi') {
     const decileObj = CEILING_THRESHOLDS_2026[selectedCeilingDecile];
     const longStayCheckbox = document.getElementById('long-stay-checkbox');
     const isLongStay = longStayCheckbox && longStayCheckbox.checked;
-    
+    const months = parseInt(document.getElementById('ceiling-months-select')?.value || '3', 10);
+    const priorPaid = Math.max(0, parseInt(document.getElementById('ceiling-prior-paid')?.value || '0', 10) || 0);
+
     const currentYearCeiling = isLongStay ? decileObj.longStayThreshold : decileObj.threshold;
     const maxPrepay = isLongStay ? MAX_PREPAY_CEILING_2026.longStay : MAX_PREPAY_CEILING_2026.standard;
-    
-    const subjectToCeiling = benefitCopayTotal;
-    const isExceedCeiling = subjectToCeiling > currentYearCeiling;
-    const isExceedPrepay = subjectToCeiling >= maxPrepay;
-    
-    let prepayNotice = ``;
+
+    const monthlyBenefitCopay = selectedDays > 0 ? Math.round((benefitCopayTotal / selectedDays) * 30) : benefitCopayTotal;
+    const estStayBenefitCopay = (months === 1) ? benefitCopayTotal : (monthlyBenefitCopay * months);
+    const totalAnnualBenefitCopay = estStayBenefitCopay + priorPaid;
+
+    const progressPct = Math.min(100, Math.round((totalAnnualBenefitCopay / currentYearCeiling) * 100));
+    const isExceedCeiling = totalAnnualBenefitCopay > currentYearCeiling;
+    const isExceedPrepay = estStayBenefitCopay >= maxPrepay;
+
+    let prepayNotice = '';
     if (isExceedPrepay) {
-      prepayNotice = `<br><span style="color:#d97706; font-weight:700; font-size:12px;">★ 사전급여 최고상한액(${fmt(maxPrepay)}) 초과: 초과 금액은 병원에서 즉시 공단 부담으로 처리되어 환자는 최고상한액까지만 납부합니다.</span>`;
+      prepayNotice = `<br><span style="color:#d97706; font-weight:700; font-size:12px;">★ 사전급여 최고상한액(${fmt(maxPrepay)}) 초과: 초과 금액은 병원에서 즉시 공단 청구 처리되어 환자는 최고상한액까지만 납부합니다.</span>`;
     } else {
-      prepayNotice = `<br><span style="color:var(--slate-500); font-size:11px;">※ 2026년 사전급여 최고상한액: ${fmt(maxPrepay)} (초과 시 병원 사전 공단청구 적용)</span>`;
+      prepayNotice = `<br><span style="color:var(--slate-500); font-size:11px;">※ 2026년 사전급여 최고상한액: ${fmt(maxPrepay)} · 상한제 제외(상급병실·비급여 등): 이번 입원 ${fmt(nonBenefitCopayTotal)}</span>`;
     }
-    
+
+    const progressBarHtml = `
+      <div class="ceiling-progress-wrap">
+        <div style="display:flex; justify-content:space-between; font-size:11.5px; font-weight:700; color:var(--slate-700);">
+          <span>예상 누적 급여본인부담 (${months}개월${priorPaid > 0 ? '+기납부' : ''}): ${fmt(totalAnnualBenefitCopay)}</span>
+          <span>상한액 대비 ${progressPct}%</span>
+        </div>
+        <div class="ceiling-progress-track">
+          <div class="ceiling-progress-fill ${isExceedCeiling ? 'exceeded' : ''}" style="width: ${progressPct}%;"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--slate-500);">
+          <span>0원</span>
+          <span>${decileObj.name} 연간 상한액: ${fmt(currentYearCeiling)}</span>
+        </div>
+      </div>
+    `;
+
     if (isExceedCeiling) {
-      const refundEst = subjectToCeiling - currentYearCeiling;
+      const refundEst = totalAnnualBenefitCopay - currentYearCeiling;
+      const netAnnualBenefit = currentYearCeiling;
+      const netMonthlyBenefit = Math.round(Math.max(0, netAnnualBenefit - priorPaid) / months);
       ceilingAlert.className = "notice-box box-success";
       ceilingTextHtml = `
         <span class="notice-box-icon">💡</span>
-        <div>
-          <strong>본인부담상한제 환급 가능 대상 (예상)</strong><br>
-          <span>급여 본인부담금(${fmt(subjectToCeiling)})이 선택하신 ${decileObj.name} ${isLongStay ? '요양병원 120일 초과 ' : ''}연간 상한액(${fmt(currentYearCeiling)})을 초과합니다.<br>
-          연간 누적 청구 시 약 <strong>${fmt(refundEst)}</strong>을 건강보험공단에서 환급받으실 수 있습니다. (상급병실 차액, 식대 제외)</span>
+        <div style="width:100%;">
+          <strong>본인부담상한제 사후 환급 예상 대상 (${months}개월 기준)</strong><br>
+          <span>이번 입원(${selectedDays}일) 급여본인부담금 <strong>${fmt(benefitCopayTotal)}</strong> 기준, 연간 ${months}개월 입원 누적 시 약 <strong style="color:#059669; font-size:14px;">${fmt(refundEst)}</strong>을 건강보험공단에서 환급받으실 수 있습니다.</span>
+          ${progressBarHtml}
+          <div style="margin-top:6px; font-size:11.5px; color:#065f46; font-weight:700;">
+            → 환급 반영 후 실질 월 평균 급여부담: 약 ${fmt(netMonthlyBenefit)} (다음 해 8월경 공단 환급)
+          </div>
           ${prepayNotice}
         </div>
       `;
     } else {
-      const remaining = currentYearCeiling - subjectToCeiling;
+      const remaining = currentYearCeiling - totalAnnualBenefitCopay;
       ceilingAlert.className = "notice-box";
       ceilingTextHtml = `
         <span class="notice-box-icon">ℹ️</span>
-        <div>
-          <strong>본인부담상한액 한도 이내 (환급 대상 아님)</strong><br>
-          <span>급여 본인부담금(${fmt(subjectToCeiling)})이 ${decileObj.name} ${isLongStay ? '요양병원 120일 초과 ' : ''}연간 상한액(${fmt(currentYearCeiling)}) 이하입니다. 상한액까지 약 <strong>${fmt(remaining)}</strong>의 누적 한도가 남아있습니다.</span>
+        <div style="width:100%;">
+          <strong>본인부담상한액 한도 이내 (${months}개월 누적 기준)</strong><br>
+          <span>예상 누적 급여본인부담금(${fmt(totalAnnualBenefitCopay)})이 ${decileObj.name} ${isLongStay ? '요양병원 120일 초과 ' : ''}연간 상한액(${fmt(currentYearCeiling)}) 이하입니다. 상한액 도달까지 <strong>${fmt(remaining)}</strong> 남았습니다.</span>
+          ${progressBarHtml}
           ${prepayNotice}
         </div>
       `;
@@ -1569,6 +1702,11 @@ function calculateAll() {
   // 16. Render room comparisons and projections
   renderRoomComparison(insObj, generalCopayRate);
   renderMediumTermProjections(insObj, generalCopayRate);
+
+  // 17. [8번] Apply receipt language (KR/EN/JP/CN)
+  if (typeof applyReceiptLanguage === 'function') {
+    applyReceiptLanguage();
+  }
 }
 
 function renderRoomComparison(insObj, generalCopayRate) {
@@ -1992,7 +2130,7 @@ function getRoomCalculation(item, isOccupied, mode) {
   const mealCopay = 364500;
 
   // 기본 입원료 및 기본 진료·검사·약제비 (30일 기준 - 실시간 설정 연동)
-  const effectiveSim = getEffectiveSimulationRoomFees(item.ward, item.roomType, item.baseRoomKey);
+  const effectiveSim = getEffectiveSimulationRoomFees(item.ward, item.roomType, item.baseRoomKey, item.room);
   const roomBefore = effectiveSim.roomBefore;
   const roomCopay = effectiveSim.roomCopay;
   const basicBefore = effectiveSim.basicBefore;
@@ -2042,13 +2180,13 @@ function renderRoomSimulation() {
   let occupiedBedsCount = 0;
 
   const wardStats = {
-    '5병동': { name: '5병동 (통합 다인실)', totalRooms: 0, occupied: 0, empty: 0, totalBeds: 0, occupiedBeds: 0, patientCopay: 0, medicalTotal: 0, type: 'integrated' },
-    '6병동': { name: '6병동 (일반병동)', totalRooms: 0, occupied: 0, empty: 0, totalBeds: 0, occupiedBeds: 0, patientCopay: 0, medicalTotal: 0, type: 'general' },
-    '7병동': { name: '7병동 (일반병동)', totalRooms: 0, occupied: 0, empty: 0, totalBeds: 0, occupiedBeds: 0, patientCopay: 0, medicalTotal: 0, type: 'general' },
-    '8병동': { name: '8병동 (간호간병통합)', totalRooms: 0, occupied: 0, empty: 0, totalBeds: 0, occupiedBeds: 0, patientCopay: 0, medicalTotal: 0, type: 'integrated' }
+    '5병동': { name: '5병동 (통합 다인실)', emrNote: 'EMR 인가 54석', totalRooms: 0, occupied: 0, empty: 0, totalBeds: 0, occupiedBeds: 0, patientCopay: 0, medicalTotal: 0, type: 'integrated' },
+    '6병동': { name: '6병동 (일반병동)', emrNote: 'EMR 인가 34석 (604호 0석 제외)', totalRooms: 0, occupied: 0, empty: 0, totalBeds: 0, occupiedBeds: 0, patientCopay: 0, medicalTotal: 0, type: 'general' },
+    '7병동': { name: '7병동 (일반병동)', emrNote: 'EMR 인가 66석 · 실운영 63석(706·715 1인실)', totalRooms: 0, occupied: 0, empty: 0, totalBeds: 0, occupiedBeds: 0, patientCopay: 0, medicalTotal: 0, type: 'general' },
+    '8병동': { name: '8병동 (간호간병통합)', emrNote: 'EMR 인가 72석 · 실운영 75석(3인실 전환)', totalRooms: 0, occupied: 0, empty: 0, totalBeds: 0, occupiedBeds: 0, patientCopay: 0, medicalTotal: 0, type: 'integrated' }
   };
 
-  const roomTypesOrder = ['2인실', '3인실', '4인실', '7인실', '8인실'];
+  const roomTypesOrder = ['1인실', '1인실 VIP', '2인실', '3인실', '4인실', '7인실', '8인실'];
   const typeStats = {};
   roomTypesOrder.forEach(t => {
     typeStats[t] = {
@@ -2124,6 +2262,18 @@ function renderRoomSimulation() {
   if (kpiPatient) kpiPatient.textContent = fmt(grandPatient);
   if (kpiMedical) kpiMedical.textContent = fmt(grandMedical);
 
+  simState.lastSummary = {
+    occupiedRooms: occupiedRoomsCount,
+    totalRooms: 54,
+    occupiedBeds: occupiedBedsCount,
+    totalBeds: totalBedsCount,
+    bedRate: ratePct,
+    grandPatient: grandPatient,
+    grandMedical: grandMedical,
+    wardStats: wardStats,
+    mode: mode
+  };
+
   // 3. Render Room Type (인실별) Summary Grid
   const typeGrid = document.getElementById('sim-type-grid');
   if (typeGrid) {
@@ -2137,7 +2287,7 @@ function renderRoomSimulation() {
       card.innerHTML = `
         <div>
           <div class="type-kpi-header">
-            <span class="type-kpi-title">🛏️ ${typeKey}</span>
+            <span class="type-kpi-title">${typeKey === '1인실 VIP' ? '👑 1인실 VIP (특실)' : '🛏️ ' + typeKey}</span>
             <span class="type-kpi-badge">총 ${ts.totalRooms}실 (${ts.totalBeds}석)</span>
           </div>
 
@@ -2198,6 +2348,7 @@ function renderRoomSimulation() {
           <div class="ward-kpi-stats">
             총 ${ws.totalRooms}실 (${ws.totalBeds}석) 중 <strong>입실 ${ws.occupied}실 (${ws.occupiedBeds}석)</strong> · <span style="color:#ef4444">공실 ${ws.empty}실 (${ws.totalBeds - ws.occupiedBeds}석)</span>
             (${wardBedRate}% 가동)
+            <div style="font-size:10.5px; color:var(--slate-400); margin-top:2px;">${ws.emrNote || ''}</div>
           </div>
           <div class="ward-kpi-price-row">
             <span class="ward-kpi-price-label">예상 환자부담금:</span>
@@ -3445,4 +3596,420 @@ function resetFirebaseConfig() {
   closeFirebaseConfigModal();
   initFirebaseSync();
   showAdminToast('클라우드 연동이 해제되었습니다.');
+}
+
+
+// ========================================================
+// [8번] 다국어 명세서 요약 안내 (KR / EN / JP / CN)
+// ========================================================
+let currentReceiptLang = 'ko';
+
+const RECEIPT_I18N = {
+  ko: {
+    title: '예상 병원비 모의 명세서',
+    sec1: '입원 기본 명세',
+    lblWard: '병동 및 병실',
+    lblIns: '환자 구분',
+    lblDays: '계산 입원일수',
+    daysUnit: '일',
+    sec2: '항목별 상세 총액 (실제 EMR 전산 기준)',
+    item1: '1. 진찰료 총액',
+    item2Int: '2. 입원료 총액 (간호간병통합 포함)',
+    item2Gen: '2. 입원료 총액 (일반병동 · 통합간병×)',
+    surcharge: '↳ 상급병실료 / 차액',
+    item3: '3. 식사료 총액 (건보 50% 지원)',
+    item4: '4. 투약료 (행위 + 약제/재료)',
+    item5: '5. 처치 및 수술료',
+    item6: '6. 검사 및 영상진단료',
+    item7: '7. 전문 재활치료료 (회복기 II/III)',
+    item8: '8. 선별급여 (로봇 보행치료)',
+    item9: '9. 치료재료대 및 비급여',
+    emrBtn: '📋 EMR 전산 세부표 (공단부담/본인부담)',
+    sec3: '급여 / 비급여 구분 본인부담금',
+    copayB: '급여 항목 본인부담금 합계',
+    copayNb: '비급여 및 상급병실 차액 합계',
+    grandLbl: '환자 예상 본인부담금',
+    printBtn: '명세서 출력 및 PDF 저장',
+    callBtn: '📞 6층 원무팀 즉시 상담 문의',
+    footnote: '※ 실제 병원 전산 영수증 기준 진찰·입원·식대·약제·검사·집중재활·선별급여를 100% 충실히 반영한 모의 명세서입니다.'
+  },
+  en: {
+    title: 'Estimated Hospitalization Bill',
+    sec1: 'Admission Summary',
+    lblWard: 'Ward & Room',
+    lblIns: 'Insurance Type',
+    lblDays: 'Length of Stay',
+    daysUnit: ' days',
+    sec2: 'Itemized Charges (EMR Standard)',
+    item1: '1. Consultation Fee',
+    item2Int: '2. Room & Integrated Nursing Care',
+    item2Gen: '2. Room Fee (General Ward · No Integrated Care)',
+    surcharge: '↳ Private/Semi-Private Room Surcharge',
+    item3: '3. Meals (50% NHI Covered)',
+    item4: '4. Medication & Injections',
+    item5: '5. Procedures & Treatments',
+    item6: '6. Lab Tests & Imaging',
+    item7: '7. Intensive Rehabilitation Therapy',
+    item8: '8. Selective Benefit (Robotic Gait)',
+    item9: '9. Medical Supplies & Non-covered',
+    emrBtn: '📋 EMR Breakdown (NHI vs. Out-of-Pocket)',
+    sec3: 'Out-of-Pocket Summary',
+    copayB: 'NHI Covered Co-payment',
+    copayNb: 'Non-covered & Room Surcharge',
+    grandLbl: 'Estimated Patient Total',
+    printBtn: 'Print Statement / Save as PDF',
+    callBtn: '📞 Contact Admissions Office (6F: 051-744-0123)',
+    footnote: '* Estimated statement based on Haeundae Nanum & Haengbok Hospital 2026 EMR fee schedule. Actual charges may vary depending on treatment.'
+  },
+  ja: {
+    title: '入院費 概算明細書',
+    sec1: '入院基本情報',
+    lblWard: '病棟・病室',
+    lblIns: '保険区分',
+    lblDays: '入院日数',
+    daysUnit: '日',
+    sec2: '項目別詳細総額 (病院EMR基準)',
+    item1: '1. 診察料',
+    item2Int: '2. 入院料 (看護・介護統合サービス込)',
+    item2Gen: '2. 入院料 (一般病棟・統合介護なし)',
+    surcharge: '↳ 差額ベッド代 (上級病室料)',
+    item3: '3. 食事代 (健康保険50%支援)',
+    item4: '4. 投薬・注射料',
+    item5: '5. 処置・手術料',
+    item6: '6. 検査・画像診断料',
+    item7: '7. 専門リハビリ治療料 (回復期)',
+    item8: '8. 選別給付 (ロボット歩行治療)',
+    item9: '9. 治療材料費および非給付',
+    emrBtn: '📋 EMR詳細内訳表 (保険者負担/自己負担)',
+    sec3: '給付 / 非給付 自己負担額',
+    copayB: '保険適用分 自己負担合計',
+    copayNb: '非給付および差額ベッド代合計',
+    grandLbl: '患者様 予想自己負担総額',
+    printBtn: '明細書印刷・PDF保存',
+    callBtn: '📞 6階 医事課へのお問い合わせ (051-744-0123)',
+    footnote: '※ 実際の病院EMR診療報酬基準を反映した概算明細書です。実際の治療内容により変動する場合があります。'
+  },
+  zh: {
+    title: '住院费用预估明细单',
+    sec1: '住院基本信息',
+    lblWard: '病区与病房',
+    lblIns: '医保类型',
+    lblDays: '住院天数',
+    daysUnit: '天',
+    sec2: '分项费用明细 (医院EMR标准)',
+    item1: '1. 诊察费',
+    item2Int: '2. 住院床位费 (含综合护理服务)',
+    item2Gen: '2. 住院床位费 (普通病房·不含综合护理)',
+    surcharge: '↳ 高级病房差额费',
+    item3: '3. 膳食费 (医保报销50%)',
+    item4: '4. 药品及注射费',
+    item5: '5. 处置及手术费',
+    item6: '6. 检查及影像诊断费',
+    item7: '7. 专业康复治疗费 (恢复期)',
+    item8: '8. 选择性医保 (机器人步行训练)',
+    item9: '9. 医疗耗材及自费项目',
+    emrBtn: '📋 EMR明细表 (医保统筹/个人自付)',
+    sec3: '医保/自费 个人负担汇总',
+    copayB: '医保范围内个人自付合计',
+    copayNb: '自费项目及病房差额合计',
+    grandLbl: '预计患者个人自付总额',
+    printBtn: '打印明细单 / 保存PDF',
+    callBtn: '📞 6楼院务科咨询 (051-744-0123)',
+    footnote: '※ 本明细单依据医院2026年实际收费标准测算，实际费用可能因具体诊疗项目而有所差异。'
+  }
+};
+
+function setReceiptLanguage(lang) {
+  currentReceiptLang = RECEIPT_I18N[lang] ? lang : 'ko';
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-lang') === currentReceiptLang);
+  });
+  applyReceiptLanguage();
+}
+
+function applyReceiptLanguage() {
+  const t = RECEIPT_I18N[currentReceiptLang] || RECEIPT_I18N.ko;
+  const setText = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el && txt) el.textContent = txt;
+  };
+
+  setText('rec-i18n-title', t.title);
+  setText('rec-i18n-sec1', t.sec1);
+  setText('rec-i18n-lbl-ward', t.lblWard);
+  setText('rec-i18n-lbl-ins', t.lblIns);
+  setText('rec-i18n-lbl-days', t.lblDays);
+  setText('rec-i18n-sec2', t.sec2);
+  setText('rec-i18n-item1', t.item1);
+
+  const config = WARD_ROOM_CONFIG[selectedWard];
+  const isInt = config && config.type === 'integrated';
+  setText('rec-room-label', isInt ? t.item2Int : t.item2Gen);
+
+  setText('rec-i18n-surcharge', t.surcharge);
+  setText('rec-i18n-item3', t.item3);
+  setText('rec-i18n-item4', t.item4);
+  setText('rec-i18n-item5', t.item5);
+  setText('rec-i18n-item6', t.item6);
+  setText('rec-i18n-item7', t.item7);
+  setText('rec-i18n-item8', t.item8);
+  setText('rec-i18n-item9', t.item9);
+  setText('rec-i18n-emr-btn', t.emrBtn);
+  setText('rec-i18n-sec3', t.sec3);
+  setText('rec-i18n-copay-b', t.copayB);
+  setText('rec-i18n-copay-nb', t.copayNb);
+  setText('rec-i18n-grand-lbl', t.grandLbl);
+  setText('rec-i18n-print-btn', t.printBtn);
+  setText('rec-i18n-call-btn', t.callBtn);
+
+  const daysEl = document.getElementById('rec-days');
+  if (daysEl) daysEl.textContent = `${selectedDays}${t.daysUnit}`;
+
+  const footEl = document.getElementById('receipt-footnote');
+  if (footEl && currentReceiptLang !== 'ko') {
+    footEl.textContent = t.footnote;
+  }
+}
+
+// ========================================================
+// [10번] 병실 시뮬레이터 KPI 시나리오 저장/비교 & 엑셀(CSV) 다운로드
+// ========================================================
+const STORAGE_KEY_SIM_SCENARIOS = 'hccalc_sim_scenarios_v1';
+let scenarioCompareOpen = false;
+
+function getSavedSimScenarios() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_SIM_SCENARIOS);
+    return raw ? JSON.parse(raw) : [null, null, null];
+  } catch (e) {
+    return [null, null, null];
+  }
+}
+
+function setSavedSimScenarios(arr) {
+  try {
+    localStorage.setItem(STORAGE_KEY_SIM_SCENARIOS, JSON.stringify(arr));
+  } catch (e) {}
+}
+
+function saveSimScenario(slotIdx) {
+  if (!simState.lastSummary) return;
+  const defaultName = `시나리오 ${slotIdx + 1} (${simState.lastSummary.bedRate}% 가동)`;
+  const customName = prompt('저장할 시나리오 이름을 입력하세요:', defaultName);
+  if (customName === null) return;
+
+  const scenarios = getSavedSimScenarios();
+  scenarios[slotIdx] = {
+    name: (customName.trim() || defaultName),
+    savedAt: new Date().toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+    occupancy: JSON.parse(JSON.stringify(simState.occupancy)),
+    roomOccupiedBeds: JSON.parse(JSON.stringify(simState.roomOccupiedBeds)),
+    capacityMode: simState.capacityMode,
+    summary: {
+      occupiedRooms: simState.lastSummary.occupiedRooms,
+      occupiedBeds: simState.lastSummary.occupiedBeds,
+      totalBeds: simState.lastSummary.totalBeds,
+      bedRate: simState.lastSummary.bedRate,
+      grandPatient: simState.lastSummary.grandPatient,
+      grandMedical: simState.lastSummary.grandMedical
+    }
+  };
+  setSavedSimScenarios(scenarios);
+  renderScenarioSlots();
+  renderScenarioCompareTable();
+}
+
+function loadSimScenario(slotIdx) {
+  const scenarios = getSavedSimScenarios();
+  const sc = scenarios[slotIdx];
+  if (!sc) return;
+
+  simState.occupancy = JSON.parse(JSON.stringify(sc.occupancy || {}));
+  simState.roomOccupiedBeds = JSON.parse(JSON.stringify(sc.roomOccupiedBeds || {}));
+  if (sc.capacityMode) {
+    setSimCapacityMode(sc.capacityMode);
+  } else {
+    renderRoomSimulation();
+  }
+}
+
+function deleteSimScenario(slotIdx) {
+  const scenarios = getSavedSimScenarios();
+  scenarios[slotIdx] = null;
+  setSavedSimScenarios(scenarios);
+  renderScenarioSlots();
+  renderScenarioCompareTable();
+}
+
+function toggleScenarioCompareTable() {
+  scenarioCompareOpen = !scenarioCompareOpen;
+  const wrap = document.getElementById('sim-scenario-compare-wrap');
+  const btn = document.getElementById('btn-scenario-compare-toggle');
+  if (wrap) wrap.style.display = scenarioCompareOpen ? 'block' : 'none';
+  if (btn) btn.textContent = scenarioCompareOpen ? '📊 시나리오 비교표 닫기 ▲' : '📊 시나리오 비교표 열기 ▼';
+  if (scenarioCompareOpen) renderScenarioCompareTable();
+}
+
+function renderScenarioSlots() {
+  const container = document.getElementById('sim-scenario-slots');
+  if (!container) return;
+  const scenarios = getSavedSimScenarios();
+  container.innerHTML = '';
+
+  for (let i = 0; i < 3; i++) {
+    const sc = scenarios[i];
+    const div = document.createElement('div');
+    div.className = `scenario-slot ${sc ? 'saved' : ''}`;
+    if (sc) {
+      div.innerHTML = `
+        <div class="scenario-slot-top">
+          <span class="scenario-slot-name">📌 ${sc.name}</span>
+          <span class="scenario-slot-meta">${sc.savedAt}</span>
+        </div>
+        <div class="scenario-slot-stats">
+          • 가동률: <strong>${sc.summary.bedRate}%</strong> (${sc.summary.occupiedBeds}/${sc.summary.totalBeds}석 · ${sc.summary.occupiedRooms}실)<br>
+          • 환자부담: <strong>${fmt(sc.summary.grandPatient)}</strong><br>
+          • 총진료비: <strong style="color:var(--accent);">${fmt(sc.summary.grandMedical)}</strong>
+        </div>
+        <div class="scenario-slot-actions">
+          <button type="button" class="btn-scen btn-scen-load" onclick="loadSimScenario(${i})">불러오기</button>
+          <button type="button" class="btn-scen btn-scen-save" onclick="saveSimScenario(${i})">덮어쓰기</button>
+          <button type="button" class="btn-scen btn-scen-del" onclick="deleteSimScenario(${i})">삭제</button>
+        </div>
+      `;
+    } else {
+      div.innerHTML = `
+        <div class="scenario-slot-top">
+          <span class="scenario-slot-name" style="color:var(--slate-400);">빈 슬롯 ${i + 1}</span>
+        </div>
+        <div class="scenario-slot-stats" style="color:var(--slate-400); font-size:11.5px;">
+          현재 시뮬레이션 상태(가동률·병동별 입실석수)를 저장해 비교할 수 있습니다.
+        </div>
+        <div class="scenario-slot-actions">
+          <button type="button" class="btn-scen btn-scen-save" onclick="saveSimScenario(${i})">💾 현재 상태 저장</button>
+        </div>
+      `;
+    }
+    container.appendChild(div);
+  }
+}
+
+function renderScenarioCompareTable() {
+  const wrap = document.getElementById('sim-scenario-compare-wrap');
+  if (!wrap || !scenarioCompareOpen || !simState.lastSummary) return;
+
+  const cur = simState.lastSummary;
+  const scenarios = getSavedSimScenarios().filter(Boolean);
+
+  if (scenarios.length === 0) {
+    wrap.innerHTML = '<div style="text-align:center; padding:12px; font-size:12px; color:var(--slate-500);">저장된 시나리오가 없습니다. 위 슬롯에 현재 상태를 먼저 저장해 보세요.</div>';
+    return;
+  }
+
+  let rowsHtml = `
+    <tr style="background:#f0fdf4; font-weight:700;">
+      <td>⚡ 현재 시뮬레이션</td>
+      <td>${cur.occupiedRooms} / 54실</td>
+      <td>${cur.bedRate}% (${cur.occupiedBeds}/${cur.totalBeds}석)</td>
+      <td style="color:#d97706;">${fmt(cur.grandPatient)}</td>
+      <td style="color:var(--accent);">${fmt(cur.grandMedical)}</td>
+      <td>기준</td>
+    </tr>
+  `;
+
+  scenarios.forEach(sc => {
+    const diffMed = sc.summary.grandMedical - cur.grandMedical;
+    const diffSign = diffMed > 0 ? '+' : '';
+    const diffColor = diffMed > 0 ? '#059669' : (diffMed < 0 ? '#dc2626' : '#64748b');
+    rowsHtml += `
+      <tr>
+        <td>📌 ${sc.name}</td>
+        <td>${sc.summary.occupiedRooms} / 54실</td>
+        <td>${sc.summary.bedRate}% (${sc.summary.occupiedBeds}/${sc.summary.totalBeds}석)</td>
+        <td>${fmt(sc.summary.grandPatient)}</td>
+        <td>${fmt(sc.summary.grandMedical)}</td>
+        <td style="color:${diffColor}; font-weight:700;">${diffMed === 0 ? '동일' : diffSign + fmt(diffMed)}</td>
+      </tr>
+    `;
+  });
+
+  wrap.innerHTML = `
+    <table class="scenario-compare-table">
+      <thead>
+        <tr>
+          <th>시나리오명</th>
+          <th>병실 가동</th>
+          <th>베드 가동률</th>
+          <th>환자부담금 합계</th>
+          <th>총진료비(총매출)</th>
+          <th>현재 대비 매출 차액</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+}
+
+function exportSimulationCSV() {
+  if (typeof ROOM_DIRECTORY_DATA === 'undefined' || !simState.lastSummary) return;
+
+  const cur = simState.lastSummary;
+  const rows = [];
+  rows.push(['해운대나눔과행복병원 병실별 예상금액 시뮬레이션 보고서']);
+  rows.push(['생성일시', new Date().toLocaleString('ko-KR')]);
+  rows.push(['전체 가동 병실', `${cur.occupiedRooms} / 54실`, '베드 가동률', `${cur.bedRate}% (${cur.occupiedBeds}/${cur.totalBeds}석)`]);
+  rows.push(['전체 환자부담금 합계', cur.grandPatient, '전체 총진료비(총매출)', cur.grandMedical]);
+  rows.push([]);
+  rows.push(['[병동별 집계]']);
+  rows.push(['병동', '구분', '입실/총호실', '입실/총베드', '예상 환자부담금', '총진료비(총매출)']);
+
+  ['5병동', '6병동', '7병동', '8병동'].forEach(w => {
+    const ws = cur.wardStats[w];
+    if (ws) {
+      rows.push([
+        w,
+        ws.type === 'integrated' ? '간호간병통합' : '일반병동',
+        `${ws.occupied}/${ws.totalRooms}`,
+        `${ws.occupiedBeds}/${ws.totalBeds}`,
+        ws.patientCopay,
+        ws.medicalTotal
+      ]);
+    }
+  });
+
+  rows.push([]);
+  rows.push(['[54개 병실 상세 내역]']);
+  rows.push(['병동', '호실', '병실유형', '적용수가', '상태', '입실인원', '정원', '환자부담금(원)', '총진료비(원)', '비고']);
+
+  ROOM_DIRECTORY_DATA.forEach(item => {
+    const calc = item._calc || { occupiedBeds: 0, patientCopay: 0, medicalTotal: 0, isOccupied: false };
+    rows.push([
+      item.ward,
+      `${item.room}호`,
+      item.roomType,
+      item.feeApplied,
+      calc.isOccupied ? '입실' : '공실',
+      calc.occupiedBeds,
+      item.capacity,
+      calc.patientCopay,
+      calc.medicalTotal,
+      item.note || ''
+    ]);
+  });
+
+  const csvContent = '\uFEFF' + rows.map(r => r.map(cell => {
+    const s = String(cell === undefined || cell === null ? '' : cell);
+    return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
+  }).join(',')).join('\r\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  a.href = url;
+  a.download = `해운대나눔과행복병원_병실시뮬레이션_${today}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }

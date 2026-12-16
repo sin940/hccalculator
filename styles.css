@@ -3504,3 +3504,279 @@ footer strong {
     justify-content: center !important;
   }
 }
+
+
+/* ========================================================
+   Features 2, 4, 8, 10 Additional Styles
+   ======================================================== */
+
+/* [4] Ceiling Simulation Inputs & Progress */
+.ceiling-sim-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+@media (max-width: 600px) {
+  .ceiling-sim-inputs {
+    grid-template-columns: 1fr;
+  }
+}
+.ceiling-progress-wrap {
+  margin-top: 10px;
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+.ceiling-progress-track {
+  height: 10px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 6px 0;
+}
+.ceiling-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0d9488, #2563eb);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+.ceiling-progress-fill.exceeded {
+  background: linear-gradient(90deg, #10b981, #059669);
+}
+
+/* [8] Receipt Multilingual Switcher */
+.receipt-lang-switcher {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.12);
+  padding: 3px;
+  border-radius: 8px;
+  gap: 2px;
+}
+.lang-btn {
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 4px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.lang-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.15);
+}
+.lang-btn.active {
+  background: #ffffff;
+  color: var(--slate-900);
+}
+@media print {
+  .receipt-lang-switcher {
+    display: none !important;
+  }
+}
+
+/* [2] Caregiver Comparison Control Bar */
+.caregiver-ctrl-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--slate-200);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+.caregiver-ctrl-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.caregiver-ctrl-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.caregiver-presets {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.cg-preset-btn {
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
+  color: var(--slate-700);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.cg-preset-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.cg-preset-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+.cmp-savings-banner {
+  margin-top: 12px;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  text-align: center;
+  font-weight: 600;
+}
+
+/* [10] KPI Scenario & CSV Export */
+.btn-csv-export {
+  background: #0f766e !important;
+  color: #ffffff !important;
+  border-color: #0f766e !important;
+}
+.btn-csv-export:hover {
+  background: #115e59 !important;
+}
+.sim-scenario-card {
+  margin-top: 16px;
+  background: #ffffff;
+  border: 1px solid var(--slate-200);
+  border-radius: 14px;
+  padding: 16px 20px;
+  box-shadow: var(--shadow-sm);
+}
+.sim-scenario-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.btn-scenario-toggle {
+  border: 1px solid var(--slate-200);
+  background: var(--slate-50);
+  color: var(--slate-700);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn-scenario-toggle:hover {
+  background: var(--slate-100);
+}
+.sim-scenario-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+@media (max-width: 768px) {
+  .sim-scenario-slots {
+    grid-template-columns: 1fr;
+  }
+}
+.scenario-slot {
+  border: 1px dashed var(--slate-300);
+  border-radius: 10px;
+  padding: 12px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scenario-slot.saved {
+  border-style: solid;
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+.scenario-slot-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.scenario-slot-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--slate-800);
+}
+.scenario-slot-meta {
+  font-size: 11px;
+  color: var(--slate-500);
+}
+.scenario-slot-stats {
+  font-size: 12px;
+  color: var(--slate-700);
+  line-height: 1.5;
+}
+.scenario-slot-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.btn-scen {
+  flex: 1;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid var(--slate-200);
+  background: #ffffff;
+  color: var(--slate-700);
+}
+.btn-scen-save {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+.btn-scen-load {
+  background: #059669;
+  color: #ffffff;
+  border-color: #059669;
+}
+.btn-scen-del {
+  flex: 0 0 auto;
+  color: #dc2626;
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+.sim-scenario-compare-wrap {
+  margin-top: 14px;
+  overflow-x: auto;
+  border-top: 1px solid var(--slate-200);
+  padding-top: 12px;
+}
+.scenario-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: right;
+}
+.scenario-compare-table th,
+.scenario-compare-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--slate-100);
+}
+.scenario-compare-table th {
+  background: var(--slate-50);
+  color: var(--slate-700);
+  font-weight: 700;
+}
+.scenario-compare-table th:first-child,
+.scenario-compare-table td:first-child {
+  text-align: left;
+}
