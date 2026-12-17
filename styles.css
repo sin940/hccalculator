@@ -4117,3 +4117,70 @@ footer strong {
   height: 15px;
   accent-color: var(--accent);
 }
+
+
+/* ========================================================
+   UNIFIED DARK WINTER NIGHT SKY THEME & GLOWING BORDERS
+   ======================================================== */
+html {
+  background: #0f172a !important;
+}
+body {
+  background: linear-gradient(180deg, #0f172a 0%, #172554 38%, #0f172a 100%) !important;
+  background-attachment: fixed !important;
+}
+.hero {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Cards & Panels: Crisp luminous border over dark sky */
+.card,
+.receipt,
+.ward-compare-analysis-card,
+.sim-toolbar-card,
+.sim-scenario-card,
+.type-kpi-card,
+.ward-kpi-card,
+.sim-room-card,
+.tip-card {
+  border: 1px solid rgba(148, 163, 184, 0.38) !important;
+  box-shadow: 0 14px 32px rgba(2, 6, 23, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Headings & labels sitting directly on dark background */
+.compare-container > .receipt-sec-title,
+#tips > h2,
+#tips > .section-title,
+#tips .section-header h2,
+#view-room-simulation .container h3,
+#view-room-simulation .container h3 span {
+  color: #f8fafc !important;
+}
+#tips .section-header p,
+#view-room-simulation .container > div > p {
+  color: #cbd5e1 !important;
+}
+#sim-ward-batch-actions {
+  color: #e2e8f0 !important;
+}
+.sim-filter-tab {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+.sim-filter-tab.active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #3b82f6 !important;
+}
+
+/* Snowfall Canvas: Always visible on PC & Mobile */
+#snow-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none !important;
+  z-index: 9998 !important;
+}

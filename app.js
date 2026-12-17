@@ -850,7 +850,6 @@ async function init() {
   checkGoldenTime();
   calculateAll();
   initRoomSimulation();
-  if (typeof initSnowEffect === "function") initSnowEffect();
   if (typeof loadRehabNews === "function") loadRehabNews(false);
 }
 
@@ -4250,101 +4249,3 @@ function renderRehabNewsItems(items, updatedLabel) {
   }).join('');
 }
 
-// ========================================================
-// [12월 겨울 시즌] 부드러운 눈 내리는 액션 (Canvas)
-// ========================================================
-const SNOW_PREF_KEY = 'hccalc_snow_enabled_v1';
-let snowEnabled = true;
-let snowAnimId = null;
-
-function initSnowEffect() {
-  try {
-    const saved = localStorage.getItem(SNOW_PREF_KEY);
-    if (saved === 'false') snowEnabled = false;
-  } catch (e) {}
-  updateSnowToggleBtn();
-  if (snowEnabled) startSnowCanvas();
-}
-
-function toggleSnowEffect() {
-  snowEnabled = !snowEnabled;
-  try {
-    localStorage.setItem(SNOW_PREF_KEY, snowEnabled ? 'true' : 'false');
-  } catch (e) {}
-  updateSnowToggleBtn();
-  if (snowEnabled) {
-    startSnowCanvas();
-  } else {
-    stopSnowCanvas();
-  }
-}
-
-function updateSnowToggleBtn() {
-  const btn = document.getElementById('snow-toggle-btn');
-  if (!btn) return;
-  btn.classList.toggle('off', !snowEnabled);
-  btn.textContent = snowEnabled ? '❄️ 눈 효과 ON' : '❄️ 눈 효과 OFF';
-}
-
-function startSnowCanvas() {
-  const canvas = document.getElementById('snow-canvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const resize = () => {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-  };
-  resize();
-  window.addEventListener('resize', resize);
-
-  const count = window.innerWidth < 768 ? 35 : 65;
-  const flakes = Array.from({ length: count }, () => ({
-    x: Math.random() * canvas.width,
-    y: Math.random() * canvas.height,
-    r: Math.random() * 2.6 + 1.2,
-    speedY: Math.random() * 0.9 + 0.45,
-    speedX: Math.random() * 0.5 - 0.25,
-    alpha: Math.random() * 0.55 + 0.3
-  }));
-
-  if (snowAnimId) cancelAnimationFrame(snowAnimId);
-
-  const draw = () => {
-    if (!snowEnabled) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (const f of flakes) {
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
-      ctx.shadowColor = 'rgba(148, 163, 184, 0.35)';
-      ctx.shadowBlur = 3;
-      ctx.fill();
-
-      f.y += f.speedY;
-      f.x += f.speedX + Math.sin(f.y * 0.01) * 0.2;
-
-      if (f.y > canvas.height + 5) {
-        f.y = -5;
-        f.x = Math.random() * canvas.width;
-      }
-      if (f.x > canvas.width + 5) f.x = -5;
-      if (f.x < -5) f.x = canvas.width + 5;
-    }
-    snowAnimId = requestAnimationFrame(draw);
-  };
-  snowAnimId = requestAnimationFrame(draw);
-}
-
-function stopSnowCanvas() {
-  if (snowAnimId) {
-    cancelAnimationFrame(snowAnimId);
-    snowAnimId = null;
-  }
-  const canvas = document.getElementById('snow-canvas');
-  if (canvas) {
-    const ctx = canvas.getContext('2d');
-    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-  }
-}
