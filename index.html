@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <canvas id="snow-canvas"></canvas>
+  <button type="button" id="snow-toggle-btn" class="snow-toggle-btn" onclick="toggleSnowEffect()" title="12월 겨울 눈 효과 켜기/끄기">❄️ 눈 효과 ON</button>
 
   <!-- Navigation Menu -->
     <!-- Navigation Menu -->
@@ -549,6 +551,12 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                 <span id="rec-i18n-print-btn">명세서 출력 및 PDF 저장</span>
               </button>
+              <button type="button" class="btn-kakao-copy" onclick="copyKakaoEstimateSummary()">
+                💬 카톡 / 문자(SMS)용 예상 금액 요약 복사
+              </button>
+              <button type="button" class="btn-checklist-open" onclick="openChecklistModal()">
+                📋 입원 준비물 &amp; 전원 서류 체크리스트
+              </button>
               <button class="btn-action-secondary" onclick="alert('병원 원무팀(대표번호: 051-744-0123)으로 전화 상담이 가능합니다.')" style="margin-top:0;">
                 <span id="rec-i18n-call-btn">📞 6층 원무팀 즉시 상담 문의</span>
               </button>
@@ -646,6 +654,39 @@
     </div>
 
     <!-- Official Policy Guidelines & Tips Accordion -->
+    <!-- Daily 9AM Rehab / HIRA / NHIS News Section -->
+    <div class="card news-feed-card" id="rehab-news-section">
+      <div class="news-feed-header">
+        <div>
+          <div class="card-title" style="margin-bottom: 4px;">
+            <div class="card-title-icon">📰</div>
+            회복기 재활 · 심평원 · 건강보험공단 최신 소식
+          </div>
+          <div style="font-size: 12px; color: var(--slate-500);">
+            매일 오전 9시 기준으로 회복기 재활의료기관·심평원·건보공단 관련 최신 소식을 자동 수집하여 보여드립니다.
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="news-refresh-badge" id="news-updated-badge">🕘 매일 09:00 자동 갱신</span>
+          <button type="button" class="btn-scen" style="flex:0 0 auto; padding:5px 10px;" onclick="loadRehabNews(true)">🔄 새로고침</button>
+        </div>
+      </div>
+
+      <div id="rehab-news-list" class="news-list">
+        <div style="grid-column: 1 / -1; text-align:center; padding: 20px; font-size:13px; color:var(--slate-500);">
+          ⏳ 최신 재활·심평원·건보공단 소식을 불러오는 중입니다...
+        </div>
+      </div>
+
+      <div class="news-quick-links">
+        <span style="font-size:11.5px; font-weight:700; color:var(--slate-600); align-self:center;">공식 기관 바로가기:</span>
+        <a href="https://www.hira.or.kr/bbsDummy.do?pgmid=HIRAA020002000100" target="_blank" rel="noopener noreferrer" class="news-portal-link">🏛️ 심평원 공지사항</a>
+        <a href="https://www.nhis.or.kr/nhis/together/wbhaea01000m01.do" target="_blank" rel="noopener noreferrer" class="news-portal-link">🏥 건보공단 새소식</a>
+        <a href="https://www.mohw.go.kr/board.es?mid=a10409020000&bid=0026" target="_blank" rel="noopener noreferrer" class="news-portal-link">⚖️ 보건복지부 고시·공고</a>
+        <a href="https://search.naver.com/search.naver?where=news&query=%ED%9A%8C%EB%B3%B5%EA%B8%B0+%EC%9E%AC%ED%99%9C%EC%9D%98%EB%A3%8C%EA%B8%B0%EA%B4%80+%EC%8B%AC%ED%8F%89%EC%9B%90" target="_blank" rel="noopener noreferrer" class="news-portal-link">🔍 네이버 재활뉴스 전체</a>
+      </div>
+    </div>
+
     <div class="section-wrap" id="tips" style="margin-top: 48px;">
       <h2 style="font-size: 20px; font-weight:800; color:var(--slate-900); margin-bottom: 20px; border-bottom: 2px solid var(--slate-200); padding-bottom: 8px;">
         💡 입원 전 필수 확인 고시 정보 (보건복지부 / 심평원 / 근로복지공단)
@@ -1160,5 +1201,43 @@
   <script src="firebase-config.js"></script>
   <script src="data.js"></script>
   <script src="app.js" defer></script>
+
+  <!-- Admission Checklist Modal -->
+  <div id="checklist-modal" class="ambulance-modal">
+    <div class="directory-modal-content" style="max-width: 600px;">
+      <button class="ambulance-modal-close" onclick="closeChecklistModal()">&times;</button>
+      <div class="directory-header" style="margin-bottom: 10px;">
+        📋 입원 준비물 및 전원(전입) 필수 서류 체크리스트
+      </div>
+      <p style="font-size: 12px; color: var(--slate-600); margin-bottom: 14px;">
+        타 병원(대학병원 등)에서 해운대나눔과행복병원으로 입원·전원하실 때 미리 챙기시면 빠른 입원 수속이 가능합니다.
+      </p>
+
+      <div class="checklist-section">
+        <h4>📄 1. 병원 제출 필수 서류 (이전 병원 발급)</h4>
+        <label class="checklist-item"><input type="checkbox"> 진료의뢰서 또는 소견서 (발병·수술일, 상병코드 기재 필수)</label>
+        <label class="checklist-item"><input type="checkbox"> 의무기록 사본 (경과기록지, 간호기록지, 입퇴원요약지)</label>
+        <label class="checklist-item"><input type="checkbox"> 최근 검사결과지 (혈액검사, 소변검사, CRE/VRE 등 감염검사)</label>
+        <label class="checklist-item"><input type="checkbox"> 영상자료 CD (MRI, CT, X-ray 등)</label>
+        <label class="checklist-item"><input type="checkbox"> 현재 복용 중인 약 처방전 및 약물(3~7일분)</label>
+        <label class="checklist-item"><input type="checkbox"> 산정특례 등록확인서 / 장애인등록증 / 국가유공자증 (해당 시)</label>
+      </div>
+
+      <div class="checklist-section">
+        <h4>🎒 2. 환자 개인 준비물</h4>
+        <label class="checklist-item"><input type="checkbox"> 신분증 (환자 및 보호자), 건강보험증(모바일 가능)</label>
+        <label class="checklist-item"><input type="checkbox"> 미끄럽지 않은 실내화 / 재활운동화 (벨크로 권장)</label>
+        <label class="checklist-item"><input type="checkbox"> 세면도구 (칫솔, 치약, 비누, 샴푸, 수건, 로션)</label>
+        <label class="checklist-item"><input type="checkbox"> 개인 물병(빨대컵), 물티슈, 갑티슈, 속옷 및 여벌 옷</label>
+        <label class="checklist-item"><input type="checkbox"> 개인 복용약 및 보호자 침구류 (6·7병동 일반병동 상주 시)</label>
+      </div>
+
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;">
+        <button type="button" class="btn-kakao-copy" style="flex:1;" onclick="copyChecklistText()">💬 카톡/문자용 체크리스트 복사</button>
+        <button type="button" class="btn-footer-close" onclick="closeChecklistModal()">닫기</button>
+      </div>
+    </div>
+  </div>
+
 </body>
 </html>

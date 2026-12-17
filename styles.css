@@ -3780,3 +3780,340 @@ footer strong {
 .scenario-compare-table td:first-child {
   text-align: left;
 }
+
+
+/* ========================================================
+   MOBILE RIGHT-EDGE CLIPPING FIX + SNOW + NEWS + CHECKLIST
+   ======================================================== */
+@media (max-width: 768px) {
+  html, body {
+    overflow-x: hidden !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .container,
+  .layout-wrapper,
+  .layout-wrapper > *,
+  .inputs-panel,
+  .receipt-sidebar,
+  .card,
+  .receipt,
+  .receipt-body,
+  .compare-container,
+  .projection,
+  .ward-compare-analysis-card,
+  .notice-box,
+  #tips,
+  #contact,
+  footer,
+  .sim-toolbar-card,
+  .sim-scenario-card {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .container {
+    padding: 12px 10px 96px !important;
+  }
+
+  .card {
+    padding: 14px 12px !important;
+  }
+
+  select.input-field,
+  input.input-field,
+  .input-field {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    font-size: 13px !important;
+    text-overflow: ellipsis !important;
+  }
+
+  #ward-selector,
+  .grid4 {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .grid3 {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .grid2,
+  .date-grid,
+  .ceiling-sim-inputs,
+  .ward-compare-grid,
+  .compare-grid,
+  .sim-type-grid,
+  .sim-scenario-slots {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  .btn-opt {
+    padding: 10px 8px !important;
+    min-width: 0 !important;
+    word-break: keep-all !important;
+  }
+
+  .receipt-header {
+    padding: 14px 12px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .receipt-body {
+    padding: 14px 12px !important;
+  }
+
+  .receipt-row {
+    gap: 8px !important;
+    align-items: flex-start !important;
+  }
+
+  .receipt-label {
+    min-width: 0 !important;
+    flex: 1 !important;
+    font-size: 12px !important;
+    word-break: keep-all !important;
+  }
+
+  .receipt-val {
+    flex-shrink: 0 !important;
+    font-size: 12.5px !important;
+    text-align: right !important;
+  }
+
+  .receipt-grand-row {
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+
+  .receipt-grand-val {
+    font-size: 22px !important;
+  }
+
+  .emr-table-drawer {
+    overflow-x: auto !important;
+    max-width: 100% !important;
+  }
+
+  .caregiver-ctrl-bar {
+    padding: 10px !important;
+  }
+
+  .hero-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .mobile-cta {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding: 10px 12px !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* Snowfall Canvas & Toggle */
+#snow-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9998;
+}
+.snow-toggle-btn {
+  position: fixed;
+  bottom: 84px;
+  right: 16px;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.85);
+  color: #e0f2fe;
+  border: 1px solid rgba(125, 211, 252, 0.4);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: var(--transition);
+}
+.snow-toggle-btn:hover {
+  background: #0f172a;
+  transform: translateY(-1px);
+}
+.snow-toggle-btn.off {
+  opacity: 0.65;
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+@media print {
+  #snow-canvas,
+  .snow-toggle-btn {
+    display: none !important;
+  }
+}
+
+/* News Feed Card & Items */
+.news-feed-card {
+  margin-top: 24px;
+}
+.news-feed-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.news-refresh-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0369a1;
+  background: #e0f2fe;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.news-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+@media (max-width: 768px) {
+  .news-list {
+    grid-template-columns: 1fr;
+  }
+}
+.news-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--slate-200);
+  border-radius: 10px;
+  background: #f8fafc;
+  text-decoration: none;
+  color: var(--slate-800);
+  transition: var(--transition);
+}
+.news-item:hover {
+  border-color: var(--accent);
+  background: #eff6ff;
+  transform: translateY(-1px);
+}
+.news-item-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--slate-900);
+}
+.news-item-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--slate-500);
+}
+.news-quick-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--slate-100);
+}
+.news-portal-link {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--slate-100);
+  color: var(--slate-700);
+  text-decoration: none;
+}
+.news-portal-link:hover {
+  background: var(--primary-light);
+  color: var(--accent);
+}
+
+/* Kakao Copy Button & Checklist */
+.btn-kakao-copy {
+  background: #fee500;
+  color: #191919;
+  border: 1px solid #f5dc00;
+  border-radius: var(--radius-sm);
+  padding: 11px 16px;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: var(--transition);
+}
+.btn-kakao-copy:hover {
+  background: #fada0a;
+}
+.btn-checklist-open {
+  background: #f1f5f9;
+  color: var(--slate-800);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: var(--transition);
+}
+.btn-checklist-open:hover {
+  background: #e2e8f0;
+}
+.checklist-section {
+  background: #f8fafc;
+  border: 1px solid var(--slate-200);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.checklist-section h4 {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--slate-800);
+  margin-bottom: 8px;
+}
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--slate-700);
+  padding: 4px 0;
+  cursor: pointer;
+}
+.checklist-item input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+}

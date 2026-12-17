@@ -850,6 +850,8 @@ async function init() {
   checkGoldenTime();
   calculateAll();
   initRoomSimulation();
+  if (typeof initSnowEffect === "function") initSnowEffect();
+  if (typeof loadRehabNews === "function") loadRehabNews(false);
 }
 
 function setupEventListeners() {
@@ -4012,4 +4014,337 @@ function exportSimulationCSV() {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+
+// ========================================================
+// [추가 도구 1] 카톡 / 문자(SMS)용 예상 입원비 요약 복사
+// ========================================================
+function copyKakaoEstimateSummary() {
+  const wardRoom = document.getElementById('rec-ward-room')?.textContent || '';
+  const insText = document.getElementById('rec-insurance')?.textContent || '';
+  const daysText = document.getElementById('rec-days')?.textContent || '';
+  const benefitCopay = document.getElementById('rec-copay-benefit')?.textContent || '0원';
+  const nonBenefitCopay = document.getElementById('rec-copay-non-benefit')?.textContent || '0원';
+  const grandTotal = document.getElementById('rec-grand-total')?.textContent || '0원';
+
+  const isIntegrated = wardRoom.includes('간호간병통합');
+  const careNote = isIntegrated
+    ? '• 간병 안내: 간호간병통합병동 (24시간 전문간호 · 사설간병비 0원)'
+    : '• 간병 안내: 일반병동 (개인간병인 또는 보호자 상주 필요)';
+
+  const summary = [
+    '[해운대나눔과행복병원 예상 입원비 안내]',
+    `• 병동/병실: ${wardRoom}`,
+    `• 환자 구분: ${insText}`,
+    `• 산정 기간: ${daysText}`,
+    `• 급여 본인부담: ${benefitCopay}`,
+    `• 비급여/상급병실: ${nonBenefitCopay}`,
+    `▶ 예상 총 본인부담금: ${grandTotal}`,
+    careNote,
+    '※ 실제 진료 및 처치에 따라 변동될 수 있습니다. (6층 원무팀 051-744-0123)'
+  ].join('\n');
+
+  copyTextWithToast(summary, '💬 카톡/문자용 예상 입원비 요약이 복사되었습니다!');
+}
+
+function copyTextWithToast(text, successMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      alert(successMsg);
+    }).catch(() => {
+      fallbackCopyText(text, successMsg);
+    });
+  } else {
+    fallbackCopyText(text, successMsg);
+  }
+}
+
+function fallbackCopyText(text, successMsg) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    alert(successMsg);
+  } catch (e) {
+    alert('복사에 실패했습니다. 수동으로 복사해 주세요.');
+  }
+  document.body.removeChild(ta);
+}
+
+// ========================================================
+// [추가 도구 2] 입원 준비물 & 전원 서류 체크리스트 모달
+// ========================================================
+function openChecklistModal() {
+  const modal = document.getElementById('checklist-modal');
+  if (modal) modal.classList.add('show');
+}
+
+function closeChecklistModal() {
+  const modal = document.getElementById('checklist-modal');
+  if (modal) modal.classList.remove('show');
+}
+
+function copyChecklistText() {
+  const text = [
+    '[해운대나눔과행복병원 입원·전원 준비 안내]',
+    '',
+    '📄 1. 이전 병원 제출 필수 서류',
+    '- 진료의뢰서 또는 소견서 (발병·수술일, 상병코드 기재)',
+    '- 의무기록 사본 (경과·간호기록지, 입퇴원요약지)',
+    '- 최근 검사결과지 (혈액·소변·CRE/VRE 감염검사)',
+    '- 영상자료 CD (MRI, CT, X-ray 등)',
+    '- 현재 복용약 처방전 및 약물(3~7일분)',
+    '- 산정특례 확인서 / 장애인등록증 (해당 시)',
+    '',
+    '🎒 2. 환자 개인 준비물',
+    '- 신분증, 건강보험증',
+    '- 미끄럼 방지 실내화 / 재활운동화',
+    '- 세면도구, 수건, 개인 물병(빨대컵), 물티슈, 여벌 옷',
+    '- (6·7병동 일반병동 상주 시) 보호자 침구류',
+    '',
+    '📞 원무팀 상담: 051-744-0123 (부산 해운대구 좌동순환로 505)'
+  ].join('\n');
+  copyTextWithToast(text, '📋 입원 준비물 & 전원 서류 체크리스트가 복사되었습니다!');
+}
+
+window.addEventListener('click', (e) => {
+  const chkModal = document.getElementById('checklist-modal');
+  if (e.target === chkModal) closeChecklistModal();
+});
+
+// ========================================================
+// [매일 오전 9시 자동 갱신] 회복기 재활 · 심평원 · 건보공단 뉴스
+// ========================================================
+const NEWS_CACHE_KEY = 'hccalc_rehab_news_cache_v1';
+
+function getCurrentNineAmCycleKey() {
+  const now = new Date();
+  // KST 기준 오전 9시 지났으면 오늘 날짜, 이전이면 어제 날짜 키 사용
+  const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000) + (now.getTimezoneOffset() * 60 * 1000));
+  if (kst.getUTCHours() < 9) {
+    kst.setUTCDate(kst.getUTCDate() - 1);
+  }
+  return kst.toISOString().slice(0, 10) + '_09:00';
+}
+
+async function loadRehabNews(forceRefresh = false) {
+  const listEl = document.getElementById('rehab-news-list');
+  const badgeEl = document.getElementById('news-updated-badge');
+  if (!listEl) return;
+
+  const cycleKey = getCurrentNineAmCycleKey();
+
+  if (!forceRefresh) {
+    try {
+      const cachedRaw = localStorage.getItem(NEWS_CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached.cycleKey === cycleKey && Array.isArray(cached.items) && cached.items.length > 0) {
+          renderRehabNewsItems(cached.items, cached.updatedLabel);
+          return;
+        }
+      }
+    } catch (e) {}
+  }
+
+  if (badgeEl) badgeEl.textContent = '🔄 최신 소식 확인 중...';
+
+  let items = [];
+  // 1차: Vercel Serverless API (/api/rehab-news)
+  try {
+    const res = await fetch('/api/rehab-news');
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.items) && data.items.length > 0) {
+        items = data.items;
+      }
+    }
+  } catch (e) {}
+
+  // 2차 Fallback: 공개 RSS2JSON 프록시 (정적/로컬 환경 지원)
+  if (items.length === 0) {
+    try {
+      const rssUrl = 'https://news.google.com/rss/search?q=' + encodeURIComponent('회복기재활의료기관 OR 심평원 재활 OR 건강보험공단 간병') + '&hl=ko&gl=KR&ceid=KR:ko';
+      const proxyRes = await fetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rssUrl));
+      if (proxyRes.ok) {
+        const pData = await proxyRes.json();
+        if (Array.isArray(pData.items)) {
+          items = pData.items.slice(0, 8).map(it => ({
+            title: (it.title || '').replace(/ - [^-]+$/, '').trim(),
+            link: it.link,
+            pubDate: it.pubDate,
+            source: it.author || '뉴스'
+          }));
+        }
+      }
+    } catch (e) {}
+  }
+
+  // 3차 Fallback: 오프라인/차단 시 공식 안내 큐레이션
+  if (items.length === 0) {
+    items = [
+      {
+        title: '심평원 회복기 재활의료기관 지정·운영 및 수가 안내 공지 확인',
+        link: 'https://www.hira.or.kr/bbsDummy.do?pgmid=HIRAA020002000100',
+        pubDate: new Date().toISOString(),
+        source: '건강보험심사평가원'
+      },
+      {
+        title: '국민건강보험공단 간호·간병통합서비스 및 본인부담상한제 안내',
+        link: 'https://www.nhis.or.kr/nhis/together/wbhaea01000m01.do',
+        pubDate: new Date().toISOString(),
+        source: '국민건강보험공단'
+      },
+      {
+        title: '보건복지부 회복기 재활의료기관 관련 최신 고시 및 보도자료',
+        link: 'https://www.mohw.go.kr/board.es?mid=a10409020000&bid=0026',
+        pubDate: new Date().toISOString(),
+        source: '보건복지부'
+      },
+      {
+        title: '네이버 뉴스: 회복기 재활의료기관 · 심평원 · 건보공단 최신 기사 검색',
+        link: 'https://search.naver.com/search.naver?where=news&query=%ED%9A%8C%EB%B3%B5%EA%B8%B0+%EC%9E%AC%ED%99%9C%EC%9D%98%EB%A3%8C%EA%B8%B0%EA%B4%80',
+        pubDate: new Date().toISOString(),
+        source: '네이버 뉴스'
+      }
+    ];
+  }
+
+  const nowStr = new Date().toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const updatedLabel = `🕘 ${cycleKey.slice(5, 10)} 09:00 기준 (확인: ${nowStr})`;
+  try {
+    localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify({ cycleKey, updatedLabel, items }));
+  } catch (e) {}
+
+  renderRehabNewsItems(items, updatedLabel);
+}
+
+function renderRehabNewsItems(items, updatedLabel) {
+  const listEl = document.getElementById('rehab-news-list');
+  const badgeEl = document.getElementById('news-updated-badge');
+  if (badgeEl && updatedLabel) badgeEl.textContent = updatedLabel;
+  if (!listEl) return;
+
+  listEl.innerHTML = items.map(it => {
+    let dateStr = '';
+    try {
+      const d = new Date(it.pubDate);
+      if (!isNaN(d.getTime())) {
+        dateStr = `${d.getMonth() + 1}/${d.getDate()}`;
+      }
+    } catch (e) {}
+    return `
+      <a href="${it.link}" target="_blank" rel="noopener noreferrer" class="news-item">
+        <div class="news-item-title">${it.title}</div>
+        <div class="news-item-meta">
+          <span>📌 ${it.source || '의료·보험 소식'}</span>
+          <span>${dateStr} ↗</span>
+        </div>
+      </a>
+    `;
+  }).join('');
+}
+
+// ========================================================
+// [12월 겨울 시즌] 부드러운 눈 내리는 액션 (Canvas)
+// ========================================================
+const SNOW_PREF_KEY = 'hccalc_snow_enabled_v1';
+let snowEnabled = true;
+let snowAnimId = null;
+
+function initSnowEffect() {
+  try {
+    const saved = localStorage.getItem(SNOW_PREF_KEY);
+    if (saved === 'false') snowEnabled = false;
+  } catch (e) {}
+  updateSnowToggleBtn();
+  if (snowEnabled) startSnowCanvas();
+}
+
+function toggleSnowEffect() {
+  snowEnabled = !snowEnabled;
+  try {
+    localStorage.setItem(SNOW_PREF_KEY, snowEnabled ? 'true' : 'false');
+  } catch (e) {}
+  updateSnowToggleBtn();
+  if (snowEnabled) {
+    startSnowCanvas();
+  } else {
+    stopSnowCanvas();
+  }
+}
+
+function updateSnowToggleBtn() {
+  const btn = document.getElementById('snow-toggle-btn');
+  if (!btn) return;
+  btn.classList.toggle('off', !snowEnabled);
+  btn.textContent = snowEnabled ? '❄️ 눈 효과 ON' : '❄️ 눈 효과 OFF';
+}
+
+function startSnowCanvas() {
+  const canvas = document.getElementById('snow-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const resize = () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  };
+  resize();
+  window.addEventListener('resize', resize);
+
+  const count = window.innerWidth < 768 ? 35 : 65;
+  const flakes = Array.from({ length: count }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: Math.random() * 2.6 + 1.2,
+    speedY: Math.random() * 0.9 + 0.45,
+    speedX: Math.random() * 0.5 - 0.25,
+    alpha: Math.random() * 0.55 + 0.3
+  }));
+
+  if (snowAnimId) cancelAnimationFrame(snowAnimId);
+
+  const draw = () => {
+    if (!snowEnabled) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const f of flakes) {
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
+      ctx.shadowColor = 'rgba(148, 163, 184, 0.35)';
+      ctx.shadowBlur = 3;
+      ctx.fill();
+
+      f.y += f.speedY;
+      f.x += f.speedX + Math.sin(f.y * 0.01) * 0.2;
+
+      if (f.y > canvas.height + 5) {
+        f.y = -5;
+        f.x = Math.random() * canvas.width;
+      }
+      if (f.x > canvas.width + 5) f.x = -5;
+      if (f.x < -5) f.x = canvas.width + 5;
+    }
+    snowAnimId = requestAnimationFrame(draw);
+  };
+  snowAnimId = requestAnimationFrame(draw);
+}
+
+function stopSnowCanvas() {
+  if (snowAnimId) {
+    cancelAnimationFrame(snowAnimId);
+    snowAnimId = null;
+  }
+  const canvas = document.getElementById('snow-canvas');
+  if (canvas) {
+    const ctx = canvas.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
 }
